@@ -1,0 +1,30 @@
+Команды для показа Web-MAGA
+Копируй по одному пункту. Команды рассчитаны на настройки по умолчанию.
+
+Если уже запускал этот проект без -p, останови его из папки проекта.
+docker compose stop
+
+1. Запуск. Выполни в терминале из папки проекта.
+docker compose -p web-maga-defense up --build -d
+docker compose -p web-maga-defense ps
+
+2. Открыть консоль PostgreSQL. Выполни в терминале после запроса А.
+docker compose -p web-maga-defense exec db psql -U web_maga -d web_maga -v ON_ERROR_STOP=1
+
+3. Сделать выдачу просроченной на два дня. Замени ID_ИЗ_ОТВЕТА_А
+   на число из поля id в ответе А и вставь весь блок в psql.
+
+\set loan_id ID_ИЗ_ОТВЕТА_А
+UPDATE loans
+SET loaned_at = clock_timestamp() - INTERVAL '16 days',
+    due_date = (clock_timestamp() AT TIME ZONE 'UTC')::date - 2
+WHERE id = :'loan_id'::bigint AND status = 'active' AND returned_at IS NULL
+  AND due_date > (clock_timestamp() AT TIME ZONE 'UTC')::date
+  AND reader_id IN (SELECT id FROM readers WHERE registration_number LIKE 'READER-%')
+RETURNING id, due_date;
+
+После UPDATE 1 выйди из psql этой командой.
+\q
+
+4. Запустить проверку просрочек вручную. Выполни в терминале после запроса Б.
+docker compose -p web-maga-defense exec -T api npm run overdue:check
