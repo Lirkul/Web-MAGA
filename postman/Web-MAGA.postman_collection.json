@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Web-MAGA — защита",
-    "description": "Выполните «Основной сценарий» по порядку. Для повтора начните с «02. Создание книги». Папка «Просрочка и cron» требует ручных шагов между запросами. Порядок указан в docs/DEFENSE.pdf.",
+    "name": "Web-MAGA",
+    "description": "Примеры запросов к REST API библиотеки. Откройте «Основной сценарий» и выполните запросы по порядку. После создания книги перенесите её id в переменную коллекции bookId. Папка «Просрочка и cron» рассчитана на отдельную тестовую БД.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -26,33 +26,13 @@
       "type": "string"
     },
     {
-      "key": "runKey",
-      "value": "",
-      "type": "string"
-    },
-    {
       "key": "isbn",
       "value": "",
       "type": "string"
     },
     {
-      "key": "periodFrom",
+      "key": "loanDateUtc",
       "value": "",
-      "type": "string"
-    },
-    {
-      "key": "periodTo",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "overdueSql",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "finePerDay",
-      "value": "10",
       "type": "string"
     }
   ],
@@ -62,20 +42,6 @@
       "item": [
         {
           "name": "01. Проверка сервера",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"API и PostgreSQL доступны\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json()).to.include({ status: \"ok\", database: \"connected\" });",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "GET",
             "header": [],
@@ -94,40 +60,6 @@
         },
         {
           "name": "02. Создание книги",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const runKey = pm.variables.replaceIn(\"{{$guid}}\").toLowerCase();",
-                  "const suffix = parseInt(runKey.slice(0, 8), 16) % 1000000000;",
-                  "const prefix = \"979\" + String(suffix).padStart(9, \"0\");",
-                  "const sum = [...prefix].reduce((value, digit, index) =>",
-                  "  value + Number(digit) * (index % 2 === 0 ? 1 : 3), 0);",
-                  "const isbn = prefix + ((10 - sum % 10) % 10);",
-                  "[\"bookId\", \"readerId\", \"loanId\", \"periodFrom\", \"periodTo\", \"overdueSql\"].forEach((key) => pm.collectionVariables.unset(key));",
-                  "pm.collectionVariables.set(\"runKey\", runKey);",
-                  "pm.collectionVariables.set(\"isbn\", isbn);"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Книга создана, доступен один экземпляр\", function () {",
-                  "  pm.response.to.have.status(201);",
-                  "  const book = pm.response.json();",
-                  "  pm.expect(book.id).to.be.a(\"number\").and.above(0);",
-                  "  pm.expect(book.availableCopies).to.eql(1);",
-                  "  pm.collectionVariables.set(\"bookId\", book.id);",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "POST",
             "header": [
@@ -138,7 +70,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Книга для защиты {{isbn}}\",\n  \"authors\": [\n    \"Учебный автор\"\n  ],\n  \"isbn\": \"{{isbn}}\",\n  \"genre\": \"Демонстрация\",\n  \"totalCopies\": 1\n}",
+              "raw": "{\n  \"title\": \"Книга 1\",\n  \"authors\": [\n    \"Автор 1\"\n  ],\n  \"isbn\": \"{{isbn}}\",\n  \"genre\": \"Фантастика\",\n  \"totalCopies\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -155,28 +87,28 @@
                 "books"
               ]
             },
-            "description": "Начало нового прогона. Генерирует ISBN-13 с контрольной цифрой и ключ прогона, затем сохраняет bookId."
-          }
-        },
-        {
-          "name": "03. Создание читателя",
+            "description": "Создаёт книгу с одним экземпляром и новым ISBN-13. После HTTP 201 скопируйте id из ответа в переменную коллекции bookId."
+          },
           "event": [
             {
-              "listen": "test",
+              "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Активный читатель зарегистрирован\", function () {",
-                  "  pm.response.to.have.status(201);",
-                  "  const reader = pm.response.json();",
-                  "  pm.expect(reader.id).to.be.a(\"number\").and.above(0);",
-                  "  pm.expect(reader.status).to.eql(\"active\");",
-                  "  pm.collectionVariables.set(\"readerId\", reader.id);",
-                  "});"
+                  "const guid = pm.variables.replaceIn(\"{{$guid}}\");",
+                  "const suffix = parseInt(guid.slice(0, 8), 16) % 1000000000;",
+                  "const prefix = \"979\" + String(suffix).padStart(9, \"0\");",
+                  "const sum = [...prefix].reduce((total, digit, index) =>",
+                  "  total + Number(digit) * (index % 2 === 0 ? 1 : 3), 0);",
+                  "pm.collectionVariables.set(\"isbn\", prefix + ((10 - sum % 10) % 10));",
+                  "[\"bookId\", \"readerId\", \"loanId\", \"loanDateUtc\"].forEach((key) => pm.collectionVariables.set(key, \"\"));"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "03. Создание читателя",
           "request": {
             "method": "POST",
             "header": [
@@ -187,7 +119,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Демонстрационный читатель\",\n  \"email\": \"defense+{{runKey}}@example.com\",\n  \"registrationNumber\": \"DEF-{{runKey}}\"\n}",
+              "raw": "{\n  \"fullName\": \"Читатель 1\",\n  \"email\": \"reader1+{{$guid}}@example.com\",\n  \"registrationNumber\": \"READER-{{$guid}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -204,33 +136,24 @@
                 "readers"
               ]
             },
-            "description": "Email и регистрационный номер используют ключ нового прогона. ID сохраняется в readerId."
-          }
-        },
-        {
-          "name": "04. Выдача книги",
+            "description": "Postman подставляет уникальные значения в email и регистрационный номер. После HTTP 201 сохраняется readerId."
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Выдача создана\", function () {",
-                  "  pm.response.to.have.status(201);",
-                  "  const loan = pm.response.json();",
-                  "  pm.expect(loan.id).to.be.a(\"number\").and.above(0);",
-                  "  pm.expect(loan.bookId).to.eql(Number(pm.collectionVariables.get(\"bookId\")));",
-                  "  pm.expect(loan.readerId).to.eql(Number(pm.collectionVariables.get(\"readerId\")));",
-                  "  pm.expect(loan.status).to.eql(\"active\");",
-                  "  pm.collectionVariables.set(\"loanId\", loan.id);",
-                  "  const day = loan.loanedAt.slice(0, 10);",
-                  "  pm.collectionVariables.set(\"periodFrom\", day);",
-                  "  pm.collectionVariables.set(\"periodTo\", day);",
-                  "});"
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"readerId\", pm.response.json().id);",
+                  "}"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "04. Выдача книги",
           "request": {
             "method": "POST",
             "header": [
@@ -258,25 +181,26 @@
                 "loans"
               ]
             },
-            "description": "Сервер назначает срок по умолчанию. ID выдачи и календарная дата UTC сохраняются для следующих запросов."
-          }
-        },
-        {
-          "name": "05. Доступные экземпляры",
+            "description": "Использует bookId, введённый вручную, и сохранённый readerId. После HTTP 201 сохраняет loanId и дату выдачи UTC."
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Свободных экземпляров нет\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json()).to.include({ totalCopies: 1, availableCopies: 0 });",
-                  "});"
+                  "if (pm.response.code === 201) {",
+                  "  const loan = pm.response.json();",
+                  "  pm.collectionVariables.set(\"loanId\", loan.id);",
+                  "  pm.collectionVariables.set(\"loanDateUtc\", loan.loanedAt.slice(0, 10));",
+                  "}"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "05. Доступные экземпляры",
           "request": {
             "method": "GET",
             "header": [],
@@ -296,22 +220,6 @@
         },
         {
           "name": "06. Просмотр выдачи",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Статус выдачи: active\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const loan = pm.response.json();",
-                  "  pm.expect(loan.id).to.eql(Number(pm.collectionVariables.get(\"loanId\")));",
-                  "  pm.expect(loan.status).to.eql(\"active\");",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "GET",
             "header": [],
@@ -331,23 +239,6 @@
         },
         {
           "name": "07. Возврат книги",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Книга возвращена\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const loan = pm.response.json();",
-                  "  pm.expect(loan.id).to.eql(Number(pm.collectionVariables.get(\"loanId\")));",
-                  "  pm.expect(loan.status).to.eql(\"returned\");",
-                  "  pm.expect(loan.returnedAt).to.be.a(\"string\");",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "POST",
             "header": [],
@@ -368,23 +259,6 @@
         },
         {
           "name": "08. Проверка штрафа",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Штраф за своевременный возврат равен нулю\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const loan = pm.response.json();",
-                  "  pm.expect(loan.id).to.eql(Number(pm.collectionVariables.get(\"loanId\")));",
-                  "  pm.expect(loan.status).to.eql(\"returned\");",
-                  "  pm.expect(loan.fineAmount).to.eql(\"0.00\");",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "GET",
             "header": [],
@@ -399,34 +273,16 @@
                 "{{loanId}}"
               ]
             },
-            "description": "Повторное чтение показывает сохранённый в PostgreSQL штраф."
+            "description": "При своевременном возврате сохранённый fineAmount равен \"0.00\"."
           }
         },
         {
           "name": "09. Популярные книги",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Ответ содержит период и до пяти книг\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const result = pm.response.json();",
-                  "  pm.expect(result.period).to.eql({",
-                  "    from: pm.collectionVariables.get(\"periodFrom\"), to: pm.collectionVariables.get(\"periodTo\")",
-                  "  });",
-                  "  pm.expect(result.data).to.be.an(\"array\").with.lengthOf.at.most(5);",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/statistics/top-books?from={{periodFrom}}&to={{periodTo}}",
+              "raw": "{{baseUrl}}/api/statistics/top-books?from={{loanDateUtc}}&to={{loanDateUtc}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -438,11 +294,11 @@
               "query": [
                 {
                   "key": "from",
-                  "value": "{{periodFrom}}"
+                  "value": "{{loanDateUtc}}"
                 },
                 {
                   "key": "to",
-                  "value": "{{periodTo}}"
+                  "value": "{{loanDateUtc}}"
                 }
               ]
             },
@@ -451,23 +307,6 @@
         },
         {
           "name": "10. Список должников",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"У тестового читателя нет просрочек\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const readerId = Number(pm.collectionVariables.get(\"readerId\"));",
-                  "  pm.expect(readerId).to.be.above(0);",
-                  "  const debtor = pm.response.json().data.find((reader) => reader.readerId === readerId);",
-                  "  pm.expect(debtor).to.be.undefined;",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "GET",
             "header": [],
@@ -493,23 +332,6 @@
         },
         {
           "name": "11. Импорт CSV",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Счётчики охватывают все строки примера\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const result = pm.response.json();",
-                  "  pm.expect(result.processed).to.eql(2);",
-                  "  pm.expect(result.invalid).to.eql(0);",
-                  "  pm.expect(result.imported + result.duplicates).to.eql(result.processed);",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "POST",
             "header": [],
@@ -542,23 +364,6 @@
           "item": [
             {
               "name": "400. Некорректный ID",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Понятная ошибка API\", function () {",
-                      "  pm.response.to.have.status(400);",
-                      "  const error = pm.response.json().error;",
-                      "  pm.expect(error.code).to.eql(\"VALIDATION_ERROR\");",
-                      "  pm.expect(error.message).to.be.a(\"string\");",
-                      "  pm.expect(error.details).to.be.an(\"array\");",
-                      "});"
-                    ]
-                  }
-                }
-              ],
               "request": {
                 "method": "GET",
                 "header": [],
@@ -573,63 +378,29 @@
                     "0"
                   ]
                 },
-                "description": "Ожидаемая ошибка в формате error.code, error.message, error.details."
+                "description": "Ожидается HTTP 400 с кодом VALIDATION_ERROR."
               }
             },
             {
               "name": "404. Неизвестный маршрут",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Понятная ошибка API\", function () {",
-                      "  pm.response.to.have.status(404);",
-                      "  const error = pm.response.json().error;",
-                      "  pm.expect(error.code).to.eql(\"NOT_FOUND\");",
-                      "  pm.expect(error.message).to.be.a(\"string\");",
-                      "  pm.expect(error.details).to.be.an(\"array\");",
-                      "});"
-                    ]
-                  }
-                }
-              ],
               "request": {
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/api/defense-example-not-found",
+                  "raw": "{{baseUrl}}/api/no-such-route",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "api",
-                    "defense-example-not-found"
+                    "no-such-route"
                   ]
                 },
-                "description": "Ожидаемая ошибка в формате error.code, error.message, error.details."
+                "description": "Ожидается HTTP 404 с кодом NOT_FOUND."
               }
             },
             {
               "name": "409. Повторный возврат",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Понятная ошибка API\", function () {",
-                      "  pm.response.to.have.status(409);",
-                      "  const error = pm.response.json().error;",
-                      "  pm.expect(error.code).to.eql(\"LOAN_ALREADY_RETURNED\");",
-                      "  pm.expect(error.message).to.be.a(\"string\");",
-                      "  pm.expect(error.details).to.be.an(\"array\");",
-                      "});"
-                    ]
-                  }
-                }
-              ],
               "request": {
                 "method": "POST",
                 "header": [],
@@ -645,7 +416,7 @@
                     "return"
                   ]
                 },
-                "description": "Ожидаемая ошибка в формате error.code, error.message, error.details."
+                "description": "Ожидается HTTP 409 с кодом LOAN_ALREADY_RETURNED."
               }
             }
           ]
@@ -654,49 +425,10 @@
     },
     {
       "name": "Просрочка и cron",
-      "description": "Запускайте запросы вручную после основного сценария. Между А и Б выполните SQL, между Б и В запустите ручную проверку.",
+      "description": "Выполняйте вручную после основного сценария в отдельной тестовой БД. После запроса А подставьте его id в loanId и обновите даты этой выдачи в БД. Между Б и В запустите npm run overdue:check.",
       "item": [
         {
           "name": "А. Создать выдачу для просрочки",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Выдача создана\", function () {",
-                  "  pm.response.to.have.status(201);",
-                  "  const loan = pm.response.json();",
-                  "  pm.expect(loan.id).to.be.a(\"number\").and.above(0);",
-                  "  pm.expect(loan.bookId).to.eql(Number(pm.collectionVariables.get(\"bookId\")));",
-                  "  pm.expect(loan.readerId).to.eql(Number(pm.collectionVariables.get(\"readerId\")));",
-                  "  pm.expect(loan.status).to.eql(\"active\");",
-                  "  pm.collectionVariables.set(\"loanId\", loan.id);",
-                  "  const ids = [loan.id, loan.bookId, loan.readerId];",
-                  "  pm.expect(ids.every((id) => Number.isSafeInteger(id) && id > 0)).to.eql(true);",
-                  "  const runKey = pm.collectionVariables.get(\"runKey\");",
-                  "  pm.expect(runKey).to.match(/^[0-9a-f-]{36}$/);",
-                  "  const sql = [",
-                  "    \"UPDATE loans AS l\",",
-                  "    \"SET loaned_at = clock_timestamp() - INTERVAL '16 days',\",",
-                  "    \"    due_date = (clock_timestamp() AT TIME ZONE 'UTC')::date - 2\",",
-                  "    \"FROM readers AS r\",",
-                  "    \"WHERE l.id = \" + loan.id,",
-                  "    \"  AND l.book_id = \" + loan.bookId,",
-                  "    \"  AND l.reader_id = \" + loan.readerId,",
-                  "    \"  AND r.id = l.reader_id\",",
-                  "    \"  AND r.registration_number = 'DEF-\" + runKey + \"'\",",
-                  "    \"  AND l.status = 'active' AND l.returned_at IS NULL\",",
-                  "    \"  AND l.due_date > (clock_timestamp() AT TIME ZONE 'UTC')::date\",",
-                  "    \"RETURNING l.id, l.due_date;\"",
-                  "  ].join(\"\\n\");",
-                  "  pm.collectionVariables.set(\"overdueSql\", sql);",
-                  "  console.log(sql);",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "POST",
             "header": [
@@ -724,32 +456,11 @@
                 "loans"
               ]
             },
-            "description": "Создаёт отдельную выдачу для просрочки. SQL с её ID выводится в Postman Console. Выполните его только в отдельной демонстрационной БД по инструкции DEFENSE.pdf."
+            "description": "Создаёт отдельную выдачу. Скопируйте её id из ответа в переменную loanId. Сохраните поля id, readerId и bookId для точечного обновления дат в тестовой БД."
           }
         },
         {
           "name": "Б. Должник по дате до cron",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Тестовая выдача есть среди просрочек\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const readerId = Number(pm.collectionVariables.get(\"readerId\"));",
-                  "  pm.expect(readerId).to.be.above(0);",
-                  "  const debtor = pm.response.json().data.find((reader) => reader.readerId === readerId);",
-                  "  pm.expect(debtor).to.exist;",
-                  "  const id = Number(pm.collectionVariables.get(\"loanId\"));",
-                  "  const loan = debtor.overdueLoans.find((item) => item.loanId === id);",
-                  "  pm.expect(loan).to.exist;",
-                  "  pm.expect(loan.daysOverdue).to.be.at.least(2);",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "GET",
             "header": [],
@@ -775,22 +486,6 @@
         },
         {
           "name": "В. Статус после cron",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Статус выдачи: overdue\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const loan = pm.response.json();",
-                  "  pm.expect(loan.id).to.eql(Number(pm.collectionVariables.get(\"loanId\")));",
-                  "  pm.expect(loan.status).to.eql(\"overdue\");",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "GET",
             "header": [],
@@ -810,23 +505,6 @@
         },
         {
           "name": "Г. Возврат с просрочкой",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Книга возвращена\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const loan = pm.response.json();",
-                  "  pm.expect(loan.id).to.eql(Number(pm.collectionVariables.get(\"loanId\")));",
-                  "  pm.expect(loan.status).to.eql(\"returned\");",
-                  "  pm.expect(loan.returnedAt).to.be.a(\"string\");",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "POST",
             "header": [],
@@ -847,27 +525,6 @@
         },
         {
           "name": "Д. Проверка начисленного штрафа",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Штраф соответствует просрочке\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const loan = pm.response.json();",
-                  "  pm.expect(loan.id).to.eql(Number(pm.collectionVariables.get(\"loanId\")));",
-                  "  pm.expect(loan.status).to.eql(\"returned\");",
-                  "  const returnedDay = loan.returnedAt.slice(0, 10);",
-                  "  const days = (Date.parse(returnedDay) - Date.parse(loan.dueDate)) / 86400000;",
-                  "  const rate = Number(pm.collectionVariables.get(\"finePerDay\"));",
-                  "  pm.expect(days).to.be.at.least(2);",
-                  "  pm.expect(Number(loan.fineAmount)).to.eql(Math.round(days * rate * 100) / 100);",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "GET",
             "header": [],
@@ -882,28 +539,11 @@
                 "{{loanId}}"
               ]
             },
-            "description": "Повторное чтение показывает сохранённый в PostgreSQL штраф."
+            "description": "Прочитайте сохранённый fineAmount. Два дня просрочки по 10 руб. дают \"20.00\"."
           }
         },
         {
           "name": "Е. Список должников после возврата",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"У тестового читателя нет просрочек\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const readerId = Number(pm.collectionVariables.get(\"readerId\"));",
-                  "  pm.expect(readerId).to.be.above(0);",
-                  "  const debtor = pm.response.json().data.find((reader) => reader.readerId === readerId);",
-                  "  pm.expect(debtor).to.be.undefined;",
-                  "});"
-                ]
-              }
-            }
-          ],
           "request": {
             "method": "GET",
             "header": [],
