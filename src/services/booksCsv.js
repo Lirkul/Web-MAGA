@@ -47,7 +47,6 @@ export async function readBooksCsv(path, consume, signal) {
           continue;
         }
         const values = Object.fromEntries(headers.map((name, index) => [name, record[index].trim()]));
-        // Следующая запись не сохраняется, пока не завершился INSERT текущей.
         await consume(values, row);
       }
     }, { signal });

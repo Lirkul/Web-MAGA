@@ -45,7 +45,6 @@ export async function updateReaderFields(id, data) {
   };
   const fields = Object.entries(columns).filter(([field]) => data[field] !== undefined);
   const values = fields.map(([field]) => data[field]);
-  // Имена колонок заданы явно; пользовательские значения всегда параметризованы.
   const assignments = fields.map(([, column], index) => `${column} = $${index + 1}`);
   values.push(id);
   const { rows } = await pool.query(`
