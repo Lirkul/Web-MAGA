@@ -1,30 +1,21 @@
 Команды для показа Web-MAGA
-Копируй по одному пункту. Команды рассчитаны на настройки по умолчанию.
+На другом ПК нужны Git, Docker с Compose и Postman. Используй настройки по умолчанию.
 
-Если уже запускал этот проект без -p, останови его из папки проекта.
-docker compose stop
-
-1. Запуск. Выполни в терминале из папки проекта.
+1. Получить проект и запустить его на другом ПК.
+git clone https://github.com/Lirkul/Web-MAGA.git
+cd Web-MAGA
 docker compose -p web-maga-defense up --build -d
 docker compose -p web-maga-defense ps
 
-2. Открыть консоль PostgreSQL. Выполни в терминале после запроса А.
-docker compose -p web-maga-defense exec db psql -U web_maga -d web_maga -v ON_ERROR_STOP=1
+Дождись запуска API. Проверь http://localhost:3000/api/health
+Swagger открыт на http://localhost:3000/docs
 
-3. Сделать выдачу просроченной на два дня. Замени ID_ИЗ_ОТВЕТА_А
-   на число из поля id в ответе А и вставь весь блок в psql.
+2. Подготовить пример заранее, когда API запущен.
+docker compose -p web-maga-defense cp docs/prepare-overdue.sql db:/tmp/prepare-overdue.sql
+docker compose -p web-maga-defense exec -T db psql -q -U web_maga -d web_maga -v ON_ERROR_STOP=1 -f /tmp/prepare-overdue.sql
 
-\set loan_id ID_ИЗ_ОТВЕТА_А
-UPDATE loans
-SET loaned_at = clock_timestamp() - INTERVAL '16 days',
-    due_date = (clock_timestamp() AT TIME ZONE 'UTC')::date - 2
-WHERE id = :'loan_id'::bigint AND status = 'active' AND returned_at IS NULL
-  AND due_date > (clock_timestamp() AT TIME ZONE 'UTC')::date
-  AND reader_id IN (SELECT id FROM readers WHERE registration_number LIKE 'READER-%')
-RETURNING id, due_date;
+В Postman запиши число из столбца loanId в Web-MAGA → Variables → overdueLoanId.
+Перед показом можно повторить пункт 2, чтобы вернуть статус active и срок на два дня назад.
 
-После UPDATE 1 выйди из psql этой командой.
-\q
-
-4. Запустить проверку просрочек вручную. Выполни в терминале после запроса Б.
+3. Во время защиты. После запроса Б обнови статусы просроченных выдач.
 docker compose -p web-maga-defense exec -T api npm run overdue:check

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Web-MAGA",
-    "description": "Примеры запросов к REST API библиотеки. Откройте «Основной сценарий» и выполните запросы по порядку. После создания книги перенесите её id в переменную коллекции bookId. Папка «Просрочка и cron» рассчитана на отдельную тестовую БД.",
+    "description": "Примеры запросов к REST API библиотеки. После создания книги перенесите её id в переменную bookId. Для папки «Просрочка и cron» подготовьте тестовую выдачу по docs/COMMANDS.txt и задайте overdueLoanId.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -22,6 +22,11 @@
     },
     {
       "key": "loanId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "overdueLoanId",
       "value": "",
       "type": "string"
     },
@@ -425,38 +430,25 @@
     },
     {
       "name": "Просрочка и cron",
-      "description": "Выполняйте вручную после основного сценария в отдельной тестовой БД. После запроса А подставьте его id в loanId и обновите даты этой выдачи в БД. Между Б и В запустите npm run overdue:check.",
+      "description": "До начала подготовьте тестовую выдачу по docs/COMMANDS.txt и запишите её id в overdueLoanId. После основного сценария отправьте А и Б, запустите npm run overdue:check и продолжите с В.",
       "item": [
         {
-          "name": "А. Создать выдачу для просрочки",
+          "name": "А. Подготовленная выдача до cron",
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"bookId\": {{bookId}},\n  \"readerId\": {{readerId}}\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
+            "method": "GET",
+            "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/loans",
+              "raw": "{{baseUrl}}/api/loans/{{overdueLoanId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "loans"
+                "loans",
+                "{{overdueLoanId}}"
               ]
             },
-            "description": "Создаёт отдельную выдачу. Скопируйте её id из ответа в переменную loanId. Сохраните поля id, readerId и bookId для точечного обновления дат в тестовой БД."
+            "description": "Показывает выдачу с прошедшим сроком возврата и статусом active до проверки."
           }
         },
         {
@@ -481,7 +473,7 @@
                 }
               ]
             },
-            "description": "После выполнения SQL и до ручного запуска cron найдите тестового читателя и его выдачу."
+            "description": "До ручного запуска найдите в отчёте «Читатель с просрочкой» и поле daysOverdue."
           }
         },
         {
@@ -490,14 +482,14 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/loans/{{loanId}}",
+              "raw": "{{baseUrl}}/api/loans/{{overdueLoanId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "loans",
-                "{{loanId}}"
+                "{{overdueLoanId}}"
               ]
             },
             "description": "Перед отправкой выполните npm run overdue:check в контейнере API."
@@ -509,14 +501,14 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/loans/{{loanId}}/return",
+              "raw": "{{baseUrl}}/api/loans/{{overdueLoanId}}/return",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "loans",
-                "{{loanId}}",
+                "{{overdueLoanId}}",
                 "return"
               ]
             },
@@ -529,14 +521,14 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/loans/{{loanId}}",
+              "raw": "{{baseUrl}}/api/loans/{{overdueLoanId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "loans",
-                "{{loanId}}"
+                "{{overdueLoanId}}"
               ]
             },
             "description": "Прочитайте сохранённый fineAmount. Два дня просрочки по 10 руб. дают \"20.00\"."
@@ -564,7 +556,7 @@
                 }
               ]
             },
-            "description": "После возврата в списке нет читателя текущего прогона. В других строках могут быть чужие просрочки."
+            "description": "После возврата подготовленная выдача исчезает из списка должников."
           }
         }
       ]
