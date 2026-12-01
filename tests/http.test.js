@@ -157,6 +157,20 @@ it('returns a JSON 404 for unknown production routes', async () => {
   expect(response.body).toEqual({ error: { code: 'NOT_FOUND', message: 'Эндпоинт не найден', details: [] } });
 });
 
+it('serves the library interface and its assets from the application', async () => {
+  const home = await request(app).get('/').expect(200).expect('Content-Type', /text\/html/);
+  expect(home.text).toContain('<html lang="ru">');
+  expect(home.text).toContain('src="/library.js"');
+  expect(home.text).toContain('href="/styles.css"');
+
+  await Promise.all([
+    request(app).head('/library.js').expect(200).expect('Content-Type', /javascript/),
+    request(app).head('/theme.js').expect(200).expect('Content-Type', /javascript/),
+    request(app).head('/styles.css').expect(200).expect('Content-Type', /text\/css/),
+    request(app).head('/books.png').expect(200).expect('Content-Type', /image\/png/),
+  ]);
+});
+
 it.each([
   ['badRequest', 400, 'BAD_REQUEST'],
   ['notFound', 404, 'NOT_FOUND'],

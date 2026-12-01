@@ -1,4 +1,5 @@
 import express from 'express';
+import { fileURLToPath } from 'node:url';
 import swaggerUi from 'swagger-ui-express';
 import openapi from './docs/openapi.json' with { type: 'json' };
 import { checkDatabaseConnection } from './db/pool.js';
@@ -33,6 +34,8 @@ app.use('/api/readers', readersRoutes);
 app.use('/api/loans', loansRoutes);
 app.use('/api/statistics', statsRoutes);
 app.use('/api/stats', statsRoutes);
+
+app.use(express.static(fileURLToPath(new URL('./public/', import.meta.url))));
 
 app.use((req, res, next) => {
   next(ApiError.notFound('Эндпоинт не найден'));
