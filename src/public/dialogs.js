@@ -1,5 +1,6 @@
 import { bindDateFields, dateField } from './calendar.js';
-import { api, escapeHtml, formValues, icon, rubles, selectField, toIsoDate } from './ui.js';
+import { bindLookup, lookupField } from './loan-lookup.js';
+import { api, escapeHtml, formValues, rubles, selectField, toIsoDate } from './ui.js';
 
 const dialog = document.querySelector('#dialog');
 const form = document.querySelector('#dialog-form');
@@ -50,64 +51,6 @@ function readerFields(reader) {
     ${input('email', reader.email, 'type="email" required')}
     ${input('registrationNumber', reader.registrationNumber, 'required')}
     ${reader.id ? selectField('status', 'Статус', [['active', 'Активен'], ['blocked', 'Заблокирован']], reader.status) : ''}`;
-}
-
-function lookupFields(name, label, hint) {
-  return `<fieldset class="lookup" data-lookup="${name}">
-    <legend>${label}</legend>
-    <label class="input-icon">${icon('search')}<span class="sr-only">${hint}</span>
-      <input type="search" placeholder="${hint}" autocomplete="off">
-    </label>
-    ${selectField(name, label, [['', 'Загрузка…']], '', { hidden: true, required: true })}
-    <span class="lookup-note" role="status"></span>
-  </fieldset>`;
-}
-
-function startLookup(name, path, getLabel, isUnavailable, filters, signal) {
-  const group = fields.querySelector(`[data-lookup="${name}"]`);
-  const search = group.querySelector('input');
-  const list = group.querySelector('select');
-  const note = group.querySelector('.lookup-note');
-  let request;
-  let timer;
-
-  async function load() {
-    request = new AbortController();
-    const current = request;
-    try {
-      const { data, pagination } = await api(path, {
-        query: { ...filters, search: search.value.trim(), limit: 15 },
-        signal: AbortSignal.any([signal, current.signal]),
-      });
-      if (current.signal.aborted || signal.aborted) return;
-      const placeholder = data.length ? 'Выберите из списка' : 'Ничего не найдено';
-      list.replaceChildren(new Option(placeholder, '', true, true));
-      for (const item of data) {
-        const option = new Option(getLabel(item), item.id);
-        option.disabled = isUnavailable(item);
-        list.append(option);
-      }
-      if (pagination.total > data.length) note.textContent = 'Уточните запрос, чтобы найти нужную запись.';
-    } catch (error) {
-      if (error.name === 'AbortError') return;
-      list.replaceChildren(new Option('Список недоступен', '', true, true));
-      note.textContent = error.message;
-    }
-  }
-
-  search.addEventListener('input', () => {
-    clearTimeout(timer);
-    request?.abort();
-    list.replaceChildren(new Option('Загрузка…', '', true, true));
-    note.textContent = '';
-    timer = setTimeout(load, 240);
-  });
-  // Поиск внутри формы обновляет список и не отправляет выдачу по Enter.
-  search.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') event.preventDefault();
-  });
-  signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
-  void load();
 }
 
 export function bindDialogs(onChange) {
@@ -222,24 +165,43 @@ export function bindDialogs(onChange) {
     issue() {
       const signal = open({
         title: 'Выдать книгу',
-        markup: `${lookupFields('bookId', 'Книга', 'Поиск по названию или ISBN')}
-          ${lookupFields('readerId', 'Читатель', 'Поиск по ФИО или номеру')}
+        markup: `${lookupField('bookId', fieldLabels.bookId, 'Название, автор или ISBN')}
+          ${lookupField('readerId', fieldLabels.readerId, 'ФИО, почта или номер билета')}
           ${dateField('dueDate', fieldLabels.dueDate, { hint: 'Оставьте поле пустым для стандартного срока выдачи.' })}`,
         label: 'Выдать',
         async action() {
-          const { bookId, readerId, dueDate } = formValues(form);
+          const bookId = Number(form.elements.bookId.dataset.selectedId);
+          const readerId = Number(form.elements.readerId.dataset.selectedId);
+          const dueDate = form.elements.dueDate.value;
           await api('loans', {
             method: 'POST',
-            body: { bookId: Number(bookId), readerId: Number(readerId), dueDate: toIsoDate(dueDate) || undefined },
+            body: { bookId, readerId, dueDate: toIsoDate(dueDate) || undefined },
           });
           return { message: 'Выдача оформлена' };
         },
       });
       bindDateFields(fields);
-      startLookup('bookId', 'books', (book) => `${book.title} · ${book.isbn} · в наличии: ${book.availableCopies}`,
-        (book) => book.availableCopies === 0, {}, signal);
-      startLookup('readerId', 'readers', (reader) => `${reader.fullName} · ${reader.registrationNumber}`,
-        () => false, { status: 'active' }, signal);
+      bindLookup(fields.querySelector('[data-lookup="bookId"]'), {
+        path: 'books',
+        selectionMessage: 'Выберите книгу из результатов поиска.',
+        describe: (book) => ({
+          title: book.title,
+          detail: [
+            book.authors.join(', '), `ISBN ${book.isbn}`,
+            book.availableCopies > 0 ? `В наличии — ${book.availableCopies}` : 'Нет свободных экземпляров',
+          ].join(' · '),
+          unavailable: book.availableCopies === 0,
+        }),
+      }, signal);
+      bindLookup(fields.querySelector('[data-lookup="readerId"]'), {
+        path: 'readers',
+        filters: { status: 'active' },
+        selectionMessage: 'Выберите читателя из результатов поиска.',
+        describe: (reader) => ({
+          title: reader.fullName,
+          detail: `${reader.registrationNumber} · ${reader.email}`,
+        }),
+      }, signal);
     },
     acceptReturn(loan) {
       open({

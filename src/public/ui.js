@@ -7,9 +7,9 @@ export function icon(name) {
   return `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 }
 
-export function selectField(name, label, options, value, { hidden = false, required = false } = {}) {
+export function selectField(name, label, options, value, { hidden = false } = {}) {
   return `<label class="field">${hidden ? '' : label}
-    <span class="select-wrap"><select name="${name}" ${hidden ? `aria-label="${label}"` : ''} ${required ? 'required' : ''}>
+    <span class="select-wrap"><select name="${name}" ${hidden ? `aria-label="${label}"` : ''}>
       ${options.map(([key, text]) => `<option value="${escapeHtml(key)}"${key === value ? ' selected' : ''}>${escapeHtml(text)}</option>`).join('')}
     </select></span></label>`;
 }
