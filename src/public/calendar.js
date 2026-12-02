@@ -1,6 +1,7 @@
 import { escapeHtml, formatDate, formatDateInput, icon, toIsoDate } from './ui.js';
 
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const dateMask = 'ДД.ММ.ГГГГ';
 const monthFormat = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'full', timeZone: 'UTC' });
 const weekdayIndex = (date) => (date.getUTCDay() + 6) % 7;
@@ -12,8 +13,9 @@ export function dateField(name, label, { value = '', required = false, hint = ''
     <label for="date-${name}">${label}</label>
     <div class="date-control">
       <input id="date-${name}" name="${name}" value="${value ? formatDate(value) : ''}"
-        placeholder="ДД.ММ.ГГГГ" inputmode="numeric" autocomplete="off"
+        placeholder="${dateMask}" inputmode="numeric" autocomplete="off"
         ${required ? 'required' : ''} ${hint ? `aria-describedby="date-hint-${name}"` : ''}>
+      <span class="date-mask" aria-hidden="true"><span class="date-mask-filled"></span><span>${dateMask}</span></span>
       <button type="button" class="button icon-button calendar-trigger" aria-label="Открыть календарь — ${label}"
         popovertarget="calendar-${name}" aria-haspopup="dialog" aria-controls="calendar-${name}"
         aria-expanded="false">${icon('calendar')}</button>
@@ -64,6 +66,7 @@ window.addEventListener('scroll', positionCalendar, { capture: true, passive: tr
 export function bindDateFields(root) {
   for (const field of root.querySelectorAll('[data-date-field]')) {
     const input = field.querySelector('input');
+    const mask = field.querySelector('.date-mask');
     const trigger = field.querySelector('.calendar-trigger');
     const popup = field.querySelector('.calendar-popup');
     const month = field.querySelector('.calendar-month');
@@ -72,10 +75,12 @@ export function bindDateFields(root) {
     const days = field.querySelector('.calendar-days');
     let cursor;
 
-    function validate() {
+    function syncInput() {
       const value = input.value.trim();
+      mask.firstElementChild.textContent = value;
+      mask.lastElementChild.textContent = dateMask.slice(value.length);
       input.setCustomValidity((input.required || value) && !toIsoDate(value)
-        ? 'Введите существующую дату в формате ДД.ММ.ГГГГ.'
+        ? `Введите существующую дату в формате ${dateMask}.`
         : '');
     }
 
@@ -87,7 +92,7 @@ export function bindDateFields(root) {
         input.value = formatted;
         input.setSelectionRange(caret, caret);
       }
-      validate();
+      syncInput();
     }
 
     input.addEventListener('beforeinput', (event) => {
@@ -116,7 +121,7 @@ export function bindDateFields(root) {
       if (!event.isComposing) formatInput();
     });
     input.addEventListener('compositionend', formatInput);
-    validate();
+    syncInput();
 
     if (typeof popup.showPopover !== 'function') {
       trigger.hidden = true;
