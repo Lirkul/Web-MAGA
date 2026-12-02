@@ -45,13 +45,17 @@ function positionCalendar() {
   if (!popup) return;
   const anchor = popup.parentElement.querySelector('.date-control').getBoundingClientRect();
   const { offsetWidth: width, offsetHeight: height } = popup;
+  if (!height) return;
   const gap = 8;
   const below = anchor.bottom + gap;
   const above = anchor.top - height - gap;
   const left = Math.max(gap, Math.min(anchor.left, window.innerWidth - width - gap));
-  const top = below + height <= window.innerHeight - gap || above < gap ? below : above;
+  const fitsBelow = below + height <= window.innerHeight - gap;
+  const side = popup.dataset.calendarSide ?? (fitsBelow || above < gap ? 'below' : 'above');
+  const top = side === 'above' ? above : below;
   popup.style.left = `${left}px`;
   popup.style.top = `${Math.max(gap, Math.min(top, window.innerHeight - height - gap))}px`;
+  popup.dataset.calendarSide = side;
 }
 
 window.addEventListener('resize', positionCalendar);
@@ -114,6 +118,8 @@ export function bindDateFields(root) {
       if (isOpen) {
         cursor = new Date(`${toIsoDate(input.value) || isoDay(new Date())}T00:00:00Z`);
         render();
+      } else {
+        delete popup.dataset.calendarSide;
       }
     });
 
@@ -125,7 +131,6 @@ export function bindDateFields(root) {
     function changeMonth(offset) {
       cursor = shiftMonth(cursor, offset);
       render();
-      positionCalendar();
       if ((offset < 0 ? previous : next).disabled) focusDay();
     }
 
@@ -159,7 +164,6 @@ export function bindDateFields(root) {
       if (!withinRange(date)) return;
       cursor = date;
       render();
-      positionCalendar();
       focusDay();
     });
   }
