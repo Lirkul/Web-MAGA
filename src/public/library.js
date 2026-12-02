@@ -1,5 +1,6 @@
+import { bindDateFields, dateField } from './calendar.js';
 import { bindDialogs } from './dialogs.js';
-import { api, escapeHtml, formatDate, formValues, icon, numbers, rubles, selectField } from './ui.js';
+import { api, escapeHtml, formatDate, formValues, icon, numbers, rubles, selectField, toIsoDate } from './ui.js';
 
 const view = document.querySelector('#view');
 const main = document.querySelector('#main');
@@ -325,8 +326,8 @@ function statistics(signal) {
       <section class="panel" aria-labelledby="top-title">
         <header class="panel-heading"><h2 id="top-title">Топ-5 книг</h2>
           <form id="period" class="filters" aria-label="Период для статистики">
-            <label class="field">С <input type="date" name="from" value="${monthStart}" required></label>
-            <label class="field">По <input type="date" name="to" value="${today}" required></label>
+            ${dateField('from', 'Начало периода', { value: monthStart, required: true })}
+            ${dateField('to', 'Конец периода', { value: today, required: true })}
             <button type="submit" class="button">Показать</button>
           </form>
         </header>
@@ -339,14 +340,19 @@ function statistics(signal) {
     </div>`;
   const period = view.querySelector('#period');
   const top = view.querySelector('#top-results');
+  bindDateFields(period);
   let request;
   async function loadTop() {
+    if (!period.reportValidity()) return;
     request?.abort();
     request = new AbortController();
     const activeSignal = AbortSignal.any([request.signal, signal]);
     top.innerHTML = '<div class="empty" role="status">Загрузка…</div>';
     try {
-      const { data } = await api('statistics/top-books', { query: formValues(period), signal: activeSignal });
+      const { from, to } = formValues(period);
+      const { data } = await api('statistics/top-books', {
+        query: { from: toIsoDate(from), to: toIsoDate(to) }, signal: activeSignal,
+      });
       if (activeSignal.aborted) return;
       top.innerHTML = table('top-books', 'Топ-5 книг', ['Книга', 'ISBN', 'Выдач'], data, (book) => `<tr>
         <td><strong>${escapeHtml(book.title)}</strong><span class="cell-note">${escapeHtml(book.authors.join(', '))}</span></td>

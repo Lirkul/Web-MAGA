@@ -1,4 +1,5 @@
-import { api, escapeHtml, formValues, icon, rubles, selectField } from './ui.js';
+import { bindDateFields, dateField } from './calendar.js';
+import { api, escapeHtml, formValues, icon, rubles, selectField, toIsoDate } from './ui.js';
 
 const dialog = document.querySelector('#dialog');
 const form = document.querySelector('#dialog-form');
@@ -223,17 +224,18 @@ export function bindDialogs(onChange) {
         title: 'Выдать книгу',
         markup: `${lookupFields('bookId', 'Книга', 'Поиск по названию или ISBN')}
           ${lookupFields('readerId', 'Читатель', 'Поиск по ФИО или номеру')}
-          ${input('dueDate', '', 'type="date"', 'Оставьте пустым, чтобы применить стандартный срок выдачи.')}`,
+          ${dateField('dueDate', fieldLabels.dueDate, { hint: 'Оставьте поле пустым для стандартного срока выдачи.' })}`,
         label: 'Выдать',
         async action() {
           const { bookId, readerId, dueDate } = formValues(form);
           await api('loans', {
             method: 'POST',
-            body: { bookId: Number(bookId), readerId: Number(readerId), dueDate: dueDate || undefined },
+            body: { bookId: Number(bookId), readerId: Number(readerId), dueDate: toIsoDate(dueDate) || undefined },
           });
           return { message: 'Выдача оформлена' };
         },
       });
+      bindDateFields(fields);
       startLookup('bookId', 'books', (book) => `${book.title} · ${book.isbn} · в наличии: ${book.availableCopies}`,
         (book) => book.availableCopies === 0, {}, signal);
       startLookup('readerId', 'readers', (reader) => `${reader.fullName} · ${reader.registrationNumber}`,

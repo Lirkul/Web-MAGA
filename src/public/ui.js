@@ -51,10 +51,17 @@ export async function api(path, { query, method = 'GET', body, signal } = {}) {
 
 export const numbers = new Intl.NumberFormat('ru-RU');
 export const rubles = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB' });
-const dates = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeZone: 'UTC' });
 
 export function formatDate(value) {
-  return value ? dates.format(new Date(value)) : '—';
+  return value ? new Date(value).toISOString().slice(0, 10).split('-').reverse().join('.') : '—';
+}
+
+export function toIsoDate(value) {
+  const date = value.trim();
+  if (!/^\d{2}\.\d{2}\.\d{4}$/.test(date) || date.endsWith('.0000')) return '';
+  const iso = date.split('.').reverse().join('-');
+  const parsed = new Date(`${iso}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && formatDate(parsed) === date ? iso : '';
 }
 
 export function formValues(form) {

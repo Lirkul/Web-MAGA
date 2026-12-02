@@ -114,14 +114,14 @@ button { cursor: pointer; }
   color: var(--hero-ink);
 }
 .hero-copy { z-index: 1; position: relative; max-width: 62%; }
-.hero h1, .page-heading h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.5rem, 4.6vw, 4.05rem); font-weight: 400; line-height: .99; letter-spacing: -.052em; margin: 0 0 .8rem; }
+.hero h1, .page-heading h1 { font-size: clamp(2rem, 4.2vw, 3.55rem); font-weight: 700; line-height: 1.08; letter-spacing: -.035em; margin: 0 0 .8rem; }
 .hero p, .page-heading p { font-size: 1rem; line-height: 1.5; margin: 0; color: var(--hero-muted); }
 .hero-actions, .heading-actions { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; margin-top: 1.3rem; }
 .hero-art { position: absolute; width: min(45%, 20.25rem); height: auto; top: 50%; right: clamp(.8rem, 4.3vw, 4.5rem); transform: translateY(-50%); pointer-events: none; }
 .hero::before, .hero::after { content: ""; position: absolute; z-index: -1; width: 29rem; height: 29rem; top: 50%; right: .6rem; transform: translateY(-50%); border: 1px solid var(--ring); border-radius: 50%; }
 .hero::after { width: 23rem; height: 23rem; right: 3.6rem; }
 .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; padding: .6rem 0 1.65rem; }
-.page-heading h1 { font-size: clamp(2.5rem, 4vw, 3.65rem); }
+.page-heading h1 { font-size: clamp(2rem, 3.75vw, 3.25rem); }
 .page-heading p { color: var(--muted); }
 .heading-actions { margin-top: 0; }
 
@@ -196,6 +196,41 @@ tbody tr:hover { background: var(--subtle); }
 .empty .button { margin-top: .3rem; }
 .statistics-grid { display: grid; gap: 1rem; }
 .statistics-grid .panel-heading { align-items: end; }
+.date-field { display: grid; min-width: 0; gap: .32rem; font-size: .88rem; font-weight: 600; }
+.date-field small { color: var(--muted); font-size: .81rem; font-weight: 400; }
+.date-control { position: relative; }
+.date-control input { padding-right: 2.65rem; font-variant-numeric: tabular-nums; }
+#period .date-field { width: 9.5rem; max-width: 100%; }
+.button.calendar-trigger { position: absolute; inset: .15rem .15rem .15rem auto; min-height: 0; width: 2.15rem; border: 0; background: transparent; }
+.calendar-popup {
+  display: none;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(18rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 1rem);
+  overflow: auto;
+  padding: .65rem;
+  border: 1px solid var(--control-line);
+  border-radius: .75rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 .6rem 1.5rem #0003;
+}
+.calendar-popup:popover-open { display: block; }
+.calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: .45rem; }
+.calendar-heading .button { min-height: 2rem; width: 2rem; padding: .3rem; }
+.calendar-month { font-size: .92rem; }
+.calendar-month::first-letter { text-transform: uppercase; }
+.calendar-next .icon { transform: rotate(180deg); }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .15rem; text-align: center; }
+.calendar-week { padding: .55rem 0 .3rem; color: var(--muted); font-size: .8rem; }
+.calendar-day { min-height: 2.05rem; padding: .18rem; border: 1px solid transparent; border-radius: .4rem; background: transparent; color: var(--ink); font-size: .88rem; }
+.calendar-day:hover { background: var(--subtle); }
+.calendar-day[aria-current="date"] { border-color: var(--accent); }
+.calendar-day[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+.calendar-day:focus-visible { outline-offset: -2px; }
+.calendar-day[aria-pressed="true"]:focus-visible { outline-color: var(--accent-text); }
 .overdue-list { margin: 0; padding-left: 1rem; }
 .overdue-list li + li { margin-top: .35rem; }
 
@@ -245,6 +280,7 @@ dialog::backdrop { background: #1019148c; }
   .metric strong { font-size: 1.27rem; }
   .panel-heading, .pagination { padding-inline: .75rem; }
   .filters { width: 100%; }
+  #period .date-field { flex: 1 1 7rem; }
   .search-field { flex: 1 1 10rem; }
   .genre-field { flex: 0 1 6rem; }
   .genre-field, .loan-filter { width: 6.35rem; }
