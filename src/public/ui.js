@@ -56,6 +56,14 @@ export function formatDate(value) {
   return value ? new Date(value).toISOString().slice(0, 10).split('-').reverse().join('.') : '—';
 }
 
+export function formatDateInput(value) {
+  const digits = value.replace(/\D/g, '').slice(0, 8);
+  const day = digits.slice(0, 2);
+  const month = digits.slice(2, 4);
+  const year = digits.slice(4);
+  return day + (day.length === 2 ? `.${month}` : '') + (month.length === 2 ? `.${year}` : '');
+}
+
 export function toIsoDate(value) {
   const date = value.trim();
   if (!/^\d{2}\.\d{2}\.\d{4}$/.test(date) || date.endsWith('.0000')) return '';

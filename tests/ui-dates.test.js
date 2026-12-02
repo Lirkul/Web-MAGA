@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { formatDate, toIsoDate } from '../src/public/ui.js';
+import { formatDate, formatDateInput, toIsoDate } from '../src/public/ui.js';
 
 it.each([
   ['2026-12-02', '02.12.2026'],
@@ -7,6 +7,19 @@ it.each([
   ['0001-01-03', '03.01.0001'],
 ])('displays %s in Russian date format', (input, expected) => {
   expect(formatDate(input)).toBe(expected);
+});
+
+it.each([
+  ['', ''],
+  ['0', '0'],
+  ['02', '02.'],
+  ['021', '02.1'],
+  ['0212', '02.12.'],
+  ['02122026', '02.12.2026'],
+  ['02 / 12 / 2026', '02.12.2026'],
+  ['a02б12x202698', '02.12.2026'],
+])('masks typed or pasted date %j as %j', (input, expected) => {
+  expect(formatDateInput(input)).toBe(expected);
 });
 
 it.each([

@@ -1,4 +1,4 @@
-import { escapeHtml, formatDate, icon, toIsoDate } from './ui.js';
+import { escapeHtml, formatDate, formatDateInput, icon, toIsoDate } from './ui.js';
 
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const monthFormat = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -12,7 +12,7 @@ export function dateField(name, label, { value = '', required = false, hint = ''
     <label for="date-${name}">${label}</label>
     <div class="date-control">
       <input id="date-${name}" name="${name}" value="${value ? formatDate(value) : ''}"
-        placeholder="ДД.ММ.ГГГГ" maxlength="10" autocomplete="off"
+        placeholder="ДД.ММ.ГГГГ" inputmode="numeric" autocomplete="off"
         ${required ? 'required' : ''} ${hint ? `aria-describedby="date-hint-${name}"` : ''}>
       <button type="button" class="button icon-button calendar-trigger" aria-label="Открыть календарь — ${label}"
         popovertarget="calendar-${name}" aria-haspopup="dialog" aria-controls="calendar-${name}"
@@ -79,7 +79,43 @@ export function bindDateFields(root) {
         : '');
     }
 
-    input.addEventListener('input', validate);
+    function formatInput() {
+      const { value, selectionStart } = input;
+      const formatted = formatDateInput(value);
+      if (formatted !== value) {
+        const caret = formatDateInput(value.slice(0, selectionStart)).length;
+        input.value = formatted;
+        input.setSelectionRange(caret, caret);
+      }
+      validate();
+    }
+
+    input.addEventListener('beforeinput', (event) => {
+      if (event.isComposing || !event.cancelable) return;
+      const { value, selectionStart, selectionEnd } = input;
+      const hasSelection = selectionStart !== selectionEnd;
+
+      if (event.inputType === 'insertText' && (!/\d/.test(event.data ?? '') || (!hasSelection && value.length === 10))) {
+        event.preventDefault();
+      }
+      if (hasSelection) return;
+
+      // Если курсор у точки, Backspace и Delete удаляют соседнюю цифру.
+      if (event.inputType === 'deleteContentBackward' && value[selectionStart - 1] === '.') {
+        event.preventDefault();
+        input.setRangeText('', selectionStart - 2, selectionStart, 'start');
+        formatInput();
+      } else if (event.inputType === 'deleteContentForward' && value[selectionStart] === '.') {
+        event.preventDefault();
+        input.setRangeText('', selectionStart, selectionStart + 2, 'start');
+        formatInput();
+      }
+    });
+
+    input.addEventListener('input', (event) => {
+      if (!event.isComposing) formatInput();
+    });
+    input.addEventListener('compositionend', formatInput);
     validate();
 
     if (typeof popup.showPopover !== 'function') {
